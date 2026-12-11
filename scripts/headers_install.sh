@@ -48,7 +48,7 @@ do
 		case "$OUTDIR" in
 		*/include/asm)
 			{
-				printf '#ifndef __aarch64__\n#include_next <asm/%s>\n#else\n' "$FILE"
+				printf '#ifndef __aarch64__\n#ifdef __has_include\n#if __has_include(<linux/compiler.h>)\n#include <linux/compiler.h>\n#endif\n#endif\n#ifndef __user\n#define __user\n#endif\n#ifndef __force\n#define __force\n#endif\n#ifndef __iomem\n#define __iomem\n#endif\n#include_next <asm/%s>\n#else\n' "$FILE"
 				cat "$OUTDIR/$FILE"
 				printf '\n#endif /* __aarch64__ */\n'
 			} > "$OUTDIR/$FILE.wrap" || exit 1
