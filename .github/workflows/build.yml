@@ -36,6 +36,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          submodules: recursive
+
+      - name: Prepare BakaSU submodule metadata
+        run: |
+          git -C KernelSU fetch --unshallow --tags 2>/dev/null || git -C KernelSU fetch --tags 2>/dev/null || true
 
       - name: Install build dependencies
         run: |
@@ -45,7 +50,7 @@ jobs:
             device-tree-compiler flex gcc-aarch64-linux-gnu \
             gcc-arm-linux-gnueabi git kmod libelf-dev \
             libncurses5-dev libssl-dev lz4 lzma \
-            python-is-python3 python3 tar xz-utils zip zstd
+            python-is-python3 python3 rsync tar xz-utils zip zstd
 
       - name: Cache AOSP Clang r383902
         id: cache-clang
