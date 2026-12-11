@@ -27,7 +27,7 @@ shift
 # Iterate through files listed on command line
 
 FILE=
-trap 'rm -f "$OUTDIR/$FILE" "$OUTDIR/$FILE.sed"' EXIT
+trap 'rm -f "$OUTDIR/$FILE" "$OUTDIR/$FILE.sed" "$OUTDIR/$FILE.wrap"' EXIT
 for i in "$@"
 do
 	FILE="$(basename "$i")"
@@ -43,5 +43,19 @@ do
 		> "$OUTDIR/$FILE"
 	[ $? -gt 1 ] && exit 1
 	rm -f "$OUTDIR/$FILE.sed"
+	case "$SRCDIR" in
+	*arch/arm64/*)
+		case "$OUTDIR" in
+		*/include/asm)
+			{
+				printf '#ifndef __aarch64__\n#include_next <asm/%s>\n#else\n' "$FILE"
+				cat "$OUTDIR/$FILE"
+				printf '\n#endif /* __aarch64__ */\n'
+			} > "$OUTDIR/$FILE.wrap" || exit 1
+			mv "$OUTDIR/$FILE.wrap" "$OUTDIR/$FILE" || exit 1
+			;;
+		esac
+		;;
+	esac
 done
 trap - EXIT
