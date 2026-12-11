@@ -61,6 +61,7 @@ jobs:
       - name: Configure kernel defconfig
         run: |
           VARIANT="${{ inputs.variant || 'coful' }}"
+          export TARGET_PRODUCT="${VARIANT}_g"
           export PATH="${{ runner.temp }}/clang-r383902/bin:$PATH"
           if [ "${{ inputs.clean_build }}" = "true" ]; then
             rm -rf out
@@ -72,6 +73,7 @@ jobs:
             arch/arm64/configs/ext_config/moto-mt6768.config \
             arch/arm64/configs/ext_config/moto-k69v1_64-${VARIANT}.config
           make -j"$(nproc)" O=out ARCH=arm64 \
+            TARGET_PRODUCT="${TARGET_PRODUCT}" \
             LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld \
             AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy \
             OBJDUMP=llvm-objdump READELF=llvm-readelf STRIP=llvm-strip \
@@ -81,10 +83,13 @@ jobs:
 
       - name: Build kernel Image.gz
         run: |
+          VARIANT="${{ inputs.variant || 'coful' }}"
+          export TARGET_PRODUCT="${VARIANT}_g"
           export PATH="${{ runner.temp }}/clang-r383902/bin:$PATH"
           export KBUILD_BUILD_USER=gamehacra
           export KBUILD_BUILD_HOST=github-actions
           make -j"$(nproc)" O=out ARCH=arm64 \
+            TARGET_PRODUCT="${TARGET_PRODUCT}" \
             LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld \
             AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy \
             OBJDUMP=llvm-objdump READELF=llvm-readelf STRIP=llvm-strip \
