@@ -1,0 +1,110 @@
+name: Build Moto G31 (coful/cofud) Kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Device variant (coful or cofud)"
+        required: true
+        default: "coful"
+        type: choice
+        options:
+          - coful
+          - cofud
+      clean_build:
+        description: "Clean out/ directory before building"
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "README.md"
+      - "Documentation/**"
+
+jobs:
+  build:
+    name: Build Kernel (${{ inputs.variant || 'coful' }})
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache cpio curl \
+            device-tree-compiler flex gcc-aarch64-linux-gnu \
+            gcc-arm-linux-gnueabi git kmod libelf-dev \
+            libncurses5-dev libssl-dev lz4 lzma \
+            python-is-python3 python3 tar xz-utils zip zstd
+
+      - name: Cache AOSP Clang r383902
+        id: cache-clang
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/clang-r383902
+          key: aosp-clang-r383902-v1
+
+      - name: Download AOSP Clang r383902
+        if: steps.cache-clang.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${{ runner.temp }}/clang-r383902"
+          curl -sL "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r383902.tar.gz" \
+            | tar -xz -C "${{ runner.temp }}/clang-r383902"
+
+      - name: Configure kernel defconfig
+        run: |
+          VARIANT="${{ inputs.variant || 'coful' }}"
+          export PATH="${{ runner.temp }}/clang-r383902/bin:$PATH"
+          if [ "${{ inputs.clean_build }}" = "true" ]; then
+            rm -rf out
+          fi
+          mkdir -p out
+          ARCH=arm64 ./scripts/kconfig/merge_config.sh -m -O out \
+            arch/arm64/configs/k69v1_64_k419_defconfig \
+            arch/arm64/configs/ext_config/moto-k69v1_64.config \
+            arch/arm64/configs/ext_config/moto-mt6768.config \
+            arch/arm64/configs/ext_config/moto-k69v1_64-${VARIANT}.config
+          make -j"$(nproc)" O=out ARCH=arm64 \
+            LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld \
+            AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy \
+            OBJDUMP=llvm-objdump READELF=llvm-readelf STRIP=llvm-strip \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            olddefconfig
+
+      - name: Build kernel Image.gz
+        run: |
+          export PATH="${{ runner.temp }}/clang-r383902/bin:$PATH"
+          export KBUILD_BUILD_USER=gamehacra
+          export KBUILD_BUILD_HOST=github-actions
+          make -j"$(nproc)" O=out ARCH=arm64 \
+            LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld \
+            AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy \
+            OBJDUMP=llvm-objdump READELF=llvm-readelf STRIP=llvm-strip \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            Image.gz
+
+      - name: Collect build artifacts
+        run: |
+          mkdir -p artifacts
+          cp out/arch/arm64/boot/Image.gz artifacts/
+          if [ -f out/arch/arm64/boot/Image ]; then
+            cp out/arch/arm64/boot/Image artifacts/
+          fi
+          cp out/.config artifacts/kernel.config
+          ls -lh artifacts/
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: moto-g31-${{ inputs.variant || 'coful' }}-kernel-${{ github.run_number }}
+          path: artifacts/
+          retention-days: 14
