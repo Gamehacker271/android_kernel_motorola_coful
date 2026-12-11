@@ -118,7 +118,8 @@ jobs:
           python3 scripts/repack_boot.py \
             --ref-dir prebuilt/coful_boot_ref \
             --kernel out/arch/arm64/boot/Image.gz \
-            --output "artifacts/boot-${VARIANT}.img"
+            --output "artifacts/boot-${VARIANT}.img" \
+            --patch-fstab-erofs
           echo "KERNEL_RELEASE=$(cat out/include/config/kernel.release)" >> "$GITHUB_ENV"
           ls -lh artifacts/
 
