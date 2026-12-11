@@ -125,6 +125,12 @@ jobs:
             --kernel out/arch/arm64/boot/Image.gz \
             --output "artifacts/boot-${VARIANT}.img" \
             --patch-fstab-erofs
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git ak3_tmp
+          cp anykernel/anykernel.sh ak3_tmp/anykernel.sh
+          cp out/arch/arm64/boot/Image.gz ak3_tmp/Image.gz
+          rm -rf ak3_tmp/.git ak3_tmp/README.md
+          (cd ak3_tmp && zip -r9 "../artifacts/AnyKernel3-moto-g31-${VARIANT}-build-${{ github.run_number }}.zip" .)
+          rm -rf ak3_tmp
           echo "KERNEL_RELEASE=$(cat out/include/config/kernel.release)" >> "$GITHUB_ENV"
           ls -lh artifacts/
 
@@ -139,18 +145,21 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Moto G31 (${{ inputs.variant || 'coful' }}) Kernel Build #${{ github.run_number }}
-          prerelease: true
+          name: Moto G31 (${{ inputs.variant || 'coful' }}) Kernel Official Build #${{ github.run_number }}
+          prerelease: false
           body: |
-            Automated kernel build for Motorola Moto G31 (`${{ inputs.variant || 'coful' }}`).
+            Official custom kernel release for Motorola Moto G31 (`${{ inputs.variant || 'coful' }}`).
 
             - **Kernel release:** `${{ env.KERNEL_RELEASE }}`
             - **Commit:** `${{ github.sha }}`
+            - **Features:** EROFS (`CONFIG_EROFS_FS`), LZMA ramdisk (`CONFIG_RD_LZMA=y`), BakaSU (`CONFIG_KSU_MANUAL_HOOK=y`)
             - **Files:**
-              - `boot-${{ inputs.variant || 'coful' }}.img` — Ready to test via `fastboot boot boot-${{ inputs.variant || 'coful' }}.img` or `fastboot flash boot boot-${{ inputs.variant || 'coful' }}.img`
+              - `AnyKernel3-moto-g31-${{ inputs.variant || 'coful' }}-build-${{ github.run_number }}.zip` — Flashable via TWRP (`split_boot`/`flash_boot`, preserves existing TWRP/stock ramdisk)
+              - `boot-${{ inputs.variant || 'coful' }}.img` — Ready to flash via `fastboot flash boot boot-${{ inputs.variant || 'coful' }}.img`
               - `Image.gz` — Compressed kernel image
               - `kernel.config` — Full `.config` used for this build
           files: |
+            artifacts/AnyKernel3-moto-g31-${{ inputs.variant || 'coful' }}-build-${{ github.run_number }}.zip
             artifacts/boot-${{ inputs.variant || 'coful' }}.img
             artifacts/Image.gz
             artifacts/kernel.config
