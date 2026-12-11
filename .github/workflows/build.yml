@@ -1,5 +1,8 @@
 name: Build Moto G31 (coful/cofud) Kernel
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
     inputs:
@@ -71,7 +74,11 @@ jobs:
             arch/arm64/configs/k69v1_64_k419_defconfig \
             arch/arm64/configs/ext_config/moto-k69v1_64.config \
             arch/arm64/configs/ext_config/moto-mt6768.config \
+            arch/arm64/configs/ext_config/mt6768_defconfig.config \
             arch/arm64/configs/ext_config/moto-k69v1_64-${VARIANT}.config
+          ./scripts/config --file out/.config \
+            --disable LOCALVERSION_AUTO \
+            --set-str LOCALVERSION "-g8d7f445cecef"
           make -j"$(nproc)" O=out ARCH=arm64 \
             TARGET_PRODUCT="${TARGET_PRODUCT}" \
             LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld \
@@ -96,15 +103,19 @@ jobs:
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             Image.gz
+          echo "Kernel release: $(cat out/include/config/kernel.release)"
 
       - name: Collect build artifacts
         run: |
+          VARIANT="${{ inputs.variant || 'coful' }}"
           mkdir -p artifacts
           cp out/arch/arm64/boot/Image.gz artifacts/
-          if [ -f out/arch/arm64/boot/Image ]; then
-            cp out/arch/arm64/boot/Image artifacts/
-          fi
           cp out/.config artifacts/kernel.config
+          python3 scripts/repack_boot.py \
+            --ref-dir prebuilt/coful_boot_ref \
+            --kernel out/arch/arm64/boot/Image.gz \
+            --output "artifacts/boot-${VARIANT}.img"
+          echo "KERNEL_RELEASE=$(cat out/include/config/kernel.release)" >> "$GITHUB_ENV"
           ls -lh artifacts/
 
       - name: Upload build artifacts
@@ -113,3 +124,23 @@ jobs:
           name: moto-g31-${{ inputs.variant || 'coful' }}-kernel-${{ github.run_number }}
           path: artifacts/
           retention-days: 14
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Moto G31 (${{ inputs.variant || 'coful' }}) Kernel Build #${{ github.run_number }}
+          prerelease: true
+          body: |
+            Automated kernel build for Motorola Moto G31 (`${{ inputs.variant || 'coful' }}`).
+
+            - **Kernel release:** `${{ env.KERNEL_RELEASE }}`
+            - **Commit:** `${{ github.sha }}`
+            - **Files:**
+              - `boot-${{ inputs.variant || 'coful' }}.img` — Ready to test via `fastboot boot boot-${{ inputs.variant || 'coful' }}.img` or `fastboot flash boot boot-${{ inputs.variant || 'coful' }}.img`
+              - `Image.gz` — Compressed kernel image
+              - `kernel.config` — Full `.config` used for this build
+          files: |
+            artifacts/boot-${{ inputs.variant || 'coful' }}.img
+            artifacts/Image.gz
+            artifacts/kernel.config
