@@ -246,6 +246,10 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 			pdata->charging_current_limit =
 					info->data.usb_charger_current;
 		}
+		if (force_fast_charge && pdata->input_current_limit < 900000) {
+			pdata->input_current_limit = 900000;
+			pdata->charging_current_limit = 900000;
+		}
 	} else if (info->chr_type == NONSTANDARD_CHARGER) {
 		pdata->input_current_limit =
 				info->data.non_std_ac_charger_current;

@@ -5322,14 +5322,56 @@ static struct platform_driver charger_driver = {
 	},
 };
 
+int force_fast_charge = 1;
+
+static ssize_t force_fast_charge_show(struct kobject *kobj,
+				      struct kobj_attribute *attr, char *buf)
+{
+	return sprintf(buf, "%d\n", force_fast_charge);
+}
+
+static ssize_t force_fast_charge_store(struct kobject *kobj,
+				       struct kobj_attribute *attr,
+				       const char *buf, size_t count)
+{
+	int val;
+
+	if (kstrtoint(buf, 10, &val))
+		return -EINVAL;
+	if (val != 0 && val != 1)
+		return -EINVAL;
+	force_fast_charge = val;
+	return count;
+}
+
+static struct kobj_attribute force_fast_charge_attr =
+	__ATTR(force_fast_charge, 0644, force_fast_charge_show,
+	       force_fast_charge_store);
+
+static struct kobject *fast_charge_kobj;
+
 static int __init mtk_charger_init(void)
 {
+	int ret;
+
+	fast_charge_kobj = kobject_create_and_add("fast_charge", kernel_kobj);
+	if (fast_charge_kobj) {
+		ret = sysfs_create_file(fast_charge_kobj,
+					&force_fast_charge_attr.attr);
+		if (ret)
+			pr_err("fast_charge: failed to create sysfs file: %d\n", ret);
+	}
 	return platform_driver_register(&charger_driver);
 }
 late_initcall(mtk_charger_init);
 
 static void __exit mtk_charger_exit(void)
 {
+	if (fast_charge_kobj) {
+		sysfs_remove_file(fast_charge_kobj,
+				  &force_fast_charge_attr.attr);
+		kobject_put(fast_charge_kobj);
+	}
 	platform_driver_unregister(&charger_driver);
 }
 module_exit(mtk_charger_exit);
