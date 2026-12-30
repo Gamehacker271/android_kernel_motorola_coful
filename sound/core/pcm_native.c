@@ -869,7 +869,11 @@ static int snd_pcm_sw_params(struct snd_pcm_substream *substream,
 	runtime->period_step = params->period_step;
 	runtime->control->avail_min = params->avail_min;
 	runtime->start_threshold = params->start_threshold;
-	runtime->stop_threshold = params->stop_threshold;
+	if (params->stop_threshold >= INT_MAX &&
+	    params->stop_threshold < runtime->boundary)
+		runtime->stop_threshold = runtime->boundary;
+	else
+		runtime->stop_threshold = params->stop_threshold;
 	runtime->silence_threshold = params->silence_threshold;
 	runtime->silence_size = params->silence_size;
         params->boundary = runtime->boundary;
