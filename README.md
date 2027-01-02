@@ -9,7 +9,7 @@ Custom Linux `4.19.191` kernel built with **AOSP Clang r383902 / LLD** for the M
 - **Toolchain:** AOSP Clang r383902 (`LLVM=1 LLVM_IAS=1 LD=ld.lld`)
 - **Config fragments:** `k69v1_64_k419_defconfig` + `moto-k69v1_64.config` + `moto-mt6768.config` + `mt6768_defconfig.config` + `moto-k69v1_64-{coful,cofud}.config`
 
-## Features (as of Build #16)
+## Features (as of Build #19)
 - **Filesystems:**
   - **EROFS** (`CONFIG_EROFS_FS=y`, LZ4 + SELinux xattrs) for read-only logical partitions (`system`, `system_ext`, `vendor`, `product`).
   - **F2FS** (`CONFIG_F2FS_FS=y`) with optional compression (`CONFIG_F2FS_FS_COMPRESSION=y`: `LZO` / `LZ4` / `ZSTD`).
@@ -17,9 +17,11 @@ Custom Linux `4.19.191` kernel built with **AOSP Clang r383902 / LLD** for the M
 - **Recovery / Boot:**
   - **LZMA Ramdisk** (`CONFIG_RD_LZMA=y`) to fit kernel + TWRP/recovery inside the 32 MiB `boot` partition.
 - **Root:**
-  - **BakaSU (`v1.0.0`)** in Manual Hook mode (`CONFIG_KSU_MANUAL_HOOK=y`, multi-manager support).
+  - **BakaSU (`v1.0.0+` / `fb554f32`)** in Manual Hook mode (`CONFIG_KSU_MANUAL_HOOK=y`, multi-manager support).
 - **Android 16 / 17 Compatibility:**
   - **`epoll_pwait2` syscall backport (`__NR_epoll_pwait2 = 441`, arm64 + compat 32-bit)** — eliminates the need to patch `BLASTBufferQueue.cpp` on Android 16 and Android 17 ROMs.
+  - **`clone3` syscall backport (`__NR_clone3 = 435`, arm64 + compat 32-bit, `CLONE_CLEAR_SIGHAND`, `HAVE_COPY_THREAD_TLS`)** — required by Android 17 QPR2's native `zygote_next` / Google Chrome sandbox.
+  - **Linux 5.8/5.9 capabilities backport (`CAP_PERFMON = 38`, `CAP_BPF = 39`, `CAP_CHECKPOINT_RESTORE = 40`, `CAP_LAST_CAP = 40` + SELinux `COMMON_CAP2_PERMS`)** — prevents `zygote-child` `SIGABRT` (`PR_CAPBSET_READ(38)` → `-EINVAL`) on Android 17 QPR2.
   - Per-file `genfscon` SELinux labeling support for `bpffs`.
   - `CONFIG_SECURITY_SELINUX_DEVELOP=y` for Android 13 `SetupSelinux()`.
 - **Networking:**
@@ -59,7 +61,7 @@ Pushes to `main` (excluding `README.md` and `Documentation/**`) or manual `workf
 ### Flashing Examples
 ```bash
 # Via AOSP/LineageOS recovery or TWRP sideload
-adb sideload AnyKernel3-moto-g31-coful-build-16.zip
+adb sideload AnyKernel3-moto-g31-coful-build-19.zip
 
 # Or via fastboot (boot image)
 fastboot flash boot boot-coful.img
